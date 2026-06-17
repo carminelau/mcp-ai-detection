@@ -6,11 +6,15 @@ from .config import load_config
 from .ensemble import tier3_ensemble
 from .gemma_detector import run_tier2_local_llm
 from .heuristics import tier1_offline
-from .models import Section, SectionReport, TIER2_STOP_THRESHOLD, risk_label
+from .models import Section, SectionReport, TIER2_STOP_THRESHOLD, TierResult, risk_label
 from .reports import build_report, section_recommendation
 from .sections import split_sections
 from .text_extraction import extract_text_from_file
 from .text_utils import normalize_whitespace
+from .content_filter import split_plain_streams, structured_content_score
+
+
+MIN_SECTION_WORDS = 80
 
 
 def full_pipeline(
@@ -40,8 +44,13 @@ def full_pipeline(
         warnings.extend(extraction.warnings)
         source_type = extraction.source_type
         source_path = extraction.source_path
+        structured_text = extraction.structured_text
+        content_stats = extraction.content_stats
     else:
-        clean_text = normalize_whitespace(text or "")
+        streams = split_plain_streams(text or "")
+        clean_text = normalize_whitespace(streams.narrative_text)
+        structured_text = streams.structured_text
+        content_stats = streams.stats
 
     sections = split_sections(clean_text)
     if not sections:
@@ -70,8 +79,17 @@ def full_pipeline(
         "tier2_provider": "gemma-local",
         "use_llm": bool(use_llm),
         "thresholds": {"low": 0.3, "medium": [0.3, 0.6], "high": 0.6, "tier2_stop": 0.4},
+        "narrative_word_count": len(clean_text.split()),
+        "structured_word_count": len(structured_text.split()),
+        "content_stats": content_stats,
+        "short_section_word_threshold": MIN_SECTION_WORDS,
     }
-    report = build_report(metadata=metadata, sections=section_reports, warnings=warnings)
+    report = build_report(
+        metadata=metadata,
+        sections=section_reports,
+        warnings=warnings,
+        structured_score=structured_content_score(structured_text),
+    )
     return {"report_json": report, "report_markdown": report["report_markdown"]}
 
 
@@ -86,6 +104,34 @@ def _run_section_pipeline(
     config,
 ) -> SectionReport:
     warnings: list[str] = []
+    if section.word_count < MIN_SECTION_WORDS:
+        tier1 = TierResult(
+            tier="tier1",
+            provider="statistics",
+            score=None,
+            label="insufficient_evidence",
+            confidence=0.0,
+            details={
+                "word_count": section.word_count,
+                "minimum_words": MIN_SECTION_WORDS,
+                "reason": "Section too short or technical for reliable authorship screening.",
+            },
+            warnings=["Insufficient narrative evidence; section excluded from main score."],
+            skipped=True,
+        )
+        return SectionReport(
+            section=section,
+            tier1=tier1,
+            tier2=None,
+            tier3=None,
+            final_score=None,
+            final_label="insufficient_evidence",
+            stopped_after="tier1",
+            recommendation=section_recommendation("insufficient_evidence", None, None),
+            section_confidence=0.0,
+            warnings=tier1.warnings,
+        )
+
     tier1 = tier1_offline(section.text, use_llm=use_llm, config=config)
     warnings.extend(tier1.warnings)
     stopped_after = "tier1"
@@ -104,6 +150,7 @@ def _run_section_pipeline(
             final_label=final_label,
             stopped_after=stopped_after,
             recommendation=section_recommendation(final_label, tier2, tier3),
+            section_confidence=tier1.confidence,
             warnings=_dedupe(warnings),
         )
 
@@ -128,6 +175,7 @@ def _run_section_pipeline(
                 final_label=final_label,
                 stopped_after=stopped_after,
                 recommendation=section_recommendation(final_label, tier2, tier3),
+                section_confidence=max(tier1.confidence, tier2.confidence),
                 warnings=_dedupe(warnings),
             )
 
@@ -158,6 +206,11 @@ def _run_section_pipeline(
         final_label=final_label,
         stopped_after=stopped_after,
         recommendation=section_recommendation(final_label, tier2, tier3),
+        section_confidence=max(
+            tier1.confidence,
+            tier2.confidence if tier2 else 0.0,
+            tier3.confidence if tier3 else 0.0,
+        ),
         warnings=_dedupe(warnings),
     )
 

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from .content_filter import split_latex_streams, split_plain_streams
 from .models import ExtractedText
 from .text_utils import normalize_whitespace
 
@@ -27,11 +28,14 @@ def extract_text_from_file(file_path: str, prefer_pandoc: bool = True) -> Extrac
         text = _extract_docx(path)
     except ImportError as exc:
         raise RuntimeError("python-docx is required for .docx extraction.") from exc
+    streams = split_plain_streams(text)
     return ExtractedText(
-        text=normalize_whitespace(text),
+        text=streams.narrative_text,
         source_path=str(path),
         source_type="docx",
         extractor="python-docx",
+        structured_text=streams.structured_text,
+        content_stats=streams.stats,
         warnings=warnings,
     )
 
@@ -51,11 +55,14 @@ def _extract_latex(path: Path, prefer_pandoc: bool) -> ExtractedText:
                 timeout=60,
             )
             if result.returncode == 0 and result.stdout.strip():
+                streams = split_plain_streams(result.stdout)
                 return ExtractedText(
-                    text=normalize_whitespace(result.stdout),
+                    text=streams.narrative_text,
                     source_path=str(path),
                     source_type="tex",
                     extractor="pandoc",
+                    structured_text=streams.structured_text,
+                    content_stats=streams.stats,
                     warnings=warnings,
                 )
             warnings.append(
@@ -66,12 +73,16 @@ def _extract_latex(path: Path, prefer_pandoc: bool) -> ExtractedText:
             warnings.append("Pandoc not found; used built-in LaTeX cleaner.")
 
     raw = path.read_text(encoding="utf-8", errors="replace")
-    text = clean_latex(raw)
+    streams = split_latex_streams(raw)
+    text = clean_latex(streams.narrative_text)
+    structured_text = clean_latex(streams.structured_text) if streams.structured_text else ""
     return ExtractedText(
         text=text,
         source_path=str(path),
         source_type="tex",
         extractor="latex-fallback",
+        structured_text=structured_text,
+        content_stats=streams.stats,
         warnings=warnings,
     )
 
@@ -130,7 +141,7 @@ def clean_latex(raw: str) -> str:
     )
     text = re.sub(r"\\(?:title|author|date)\*?\{([^{}]*)\}", "\n", text)
     text = re.sub(
-        r"\\begin\{(?:equation|align|figure|table|lstlisting)[*]?\}.*?\\end\{\w+[*]?\}",
+        r"\\begin\{(?:equation|align|figure|table|tabular|tabularx|longtable|array|lstlisting)[*]?\}.*?\\end\{\w+[*]?\}",
         "\n",
         text,
         flags=re.DOTALL | re.IGNORECASE,
@@ -139,7 +150,11 @@ def clean_latex(raw: str) -> str:
     text = re.sub(r"\$.*?\$", " ", text, flags=re.DOTALL)
     text = re.sub(r"\\\[(.*?)\\\]", " ", text, flags=re.DOTALL)
     text = re.sub(r"\\\((.*?)\\\)", " ", text, flags=re.DOTALL)
-    text = re.sub(r"\\(?:cite|citep|citet|ref|label|url)\*?(?:\[[^\]]*\])?\{[^{}]*\}", " ", text)
+    text = re.sub(
+        r"\\(?:cite|citep|citet|ref|autoref|cref|Cref|eqref|label|url)\*?(?:\[[^\]]*\])?\{[^{}]*\}",
+        " ",
+        text,
+    )
     text = re.sub(r"\\(?:item)\b", "\n", text)
     text = _unwrap_latex_commands(text)
     text = re.sub(r"\\[A-Za-z]+\*?(?:\[[^\]]*\])?", " ", text)

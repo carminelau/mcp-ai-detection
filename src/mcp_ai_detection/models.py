@@ -27,6 +27,8 @@ class ExtractedText:
     source_path: str | None
     source_type: str
     extractor: str
+    structured_text: str = ""
+    content_stats: dict[str, Any] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
 
     @property
@@ -90,10 +92,11 @@ class SectionReport:
     tier1: TierResult
     tier2: TierResult | None
     tier3: TierResult | None
-    final_score: float
+    final_score: float | None
     final_label: str
     stopped_after: str
     recommendation: str
+    section_confidence: float
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:

@@ -13,6 +13,9 @@ validity, and a final recommendation framed as decision support.
 - Input: LaTeX `.tex` and Word `.docx`
 - Text extraction: Pandoc for LaTeX when installed, robust fallback cleaner,
   `python-docx` for Word
+- Narrative/structured split: tables, formulas, captions, references,
+  keyword lines, markdown tables, and dense math lines are excluded from the
+  main authorship score
 - Section splitting: Abstract, Introduction, Methods, Results, Discussion,
   Conclusion
 - Tier 1 offline: burstiness, lexical diversity, AI-like connectives,
@@ -25,7 +28,8 @@ validity, and a final recommendation framed as decision support.
   adapters plus built-in proxy analysis for repetition, lexical diversity,
   and semantic coherence
 - JSON and Markdown reports with executive summary, section breakdown,
-  section x tier score table, limits, and recommendation
+  section x tier score table, narrative score, structured-content diagnostic,
+  limits, and recommendation
 
 ## Install
 
@@ -164,6 +168,8 @@ offline and deterministic.
 - `0.3-0.6`: medium
 - `>= 0.6`: high
 - Tier 2 early stop: probability `< 0.4`
+- Sections below 80 narrative words are marked `insufficient_evidence` and are
+  excluded from the document-level narrative score
 
 Methods sections get reduced Tier 3 weight by default to lower false positives
 from formulaic scientific prose.
