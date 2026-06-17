@@ -10,14 +10,10 @@ from .config import RuntimeConfig
 from .models import clamp
 
 
-def score_with_ollama(text: str, config: RuntimeConfig) -> tuple[float | None, dict[str, Any], list[str]]:
+def generate_json_with_ollama(
+    prompt: str, config: RuntimeConfig
+) -> tuple[dict[str, Any] | None, list[str]]:
     warnings: list[str] = []
-    prompt = (
-        "You are an academic writing AI-detection screener. Return only JSON with keys "
-        "score, confidence, rationale. score must be 0.0 for clearly human-written and "
-        "1.0 for likely AI-generated. This is screening, not proof.\n\n"
-        f"TEXT:\n{text[:12000]}"
-    )
     payload = {
         "model": config.local_llm_model,
         "prompt": prompt,
@@ -36,19 +32,32 @@ def score_with_ollama(text: str, config: RuntimeConfig) -> tuple[float | None, d
             body = response.read().decode("utf-8", errors="replace")
     except (urllib.error.URLError, TimeoutError) as exc:
         warnings.append(f"Ollama unavailable or failed: {exc}")
-        return None, {}, warnings
+        return None, warnings
 
     try:
         outer = json.loads(body)
     except json.JSONDecodeError as exc:
         warnings.append(f"Ollama returned non-JSON response: {exc}")
-        return None, {"raw": body[:500]}, warnings
+        return {"raw": body[:500]}, warnings
 
     response_text = str(outer.get("response", ""))
     parsed = _parse_json_object(response_text)
     if not parsed:
         warnings.append("Ollama response did not contain a JSON object.")
-        return None, {"raw": response_text[:500]}, warnings
+        return {"raw": response_text[:500]}, warnings
+    return parsed, warnings
+
+
+def score_with_ollama(text: str, config: RuntimeConfig) -> tuple[float | None, dict[str, Any], list[str]]:
+    prompt = (
+        "You are an academic writing AI-detection screener. Return only JSON with keys "
+        "score, confidence, rationale. score must be 0.0 for clearly human-written and "
+        "1.0 for likely AI-generated. This is screening, not proof.\n\n"
+        f"TEXT:\n{text[:12000]}"
+    )
+    parsed, warnings = generate_json_with_ollama(prompt, config)
+    if parsed is None:
+        return None, {}, warnings
 
     score = _extract_score(parsed)
     if score is None:
@@ -74,7 +83,7 @@ def _parse_json_object(text: str) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
-def _extract_score(data: dict[str, Any]) -> float | None:
+def extract_score(data: dict[str, Any]) -> float | None:
     for key in ("score", "ai_probability", "probability", "ai_generated_probability"):
         value = data.get(key)
         if isinstance(value, int | float):
@@ -86,3 +95,23 @@ def _extract_score(data: dict[str, Any]) -> float | None:
                 continue
             return clamp(number / 100 if number > 1 else number)
     return None
+
+
+def extract_confidence(data: dict[str, Any], default: float = 0.5) -> float:
+    value = data.get("confidence", default)
+    if isinstance(value, int | float):
+        return clamp(float(value) / 100 if value > 1 else float(value))
+    if isinstance(value, str):
+        lowered = value.strip().lower().rstrip("%")
+        labels = {"low": 0.3, "medium": 0.6, "high": 0.85}
+        if lowered in labels:
+            return labels[lowered]
+        try:
+            number = float(lowered)
+        except ValueError:
+            return default
+        return clamp(number / 100 if number > 1 else number)
+    return default
+
+
+_extract_score = extract_score

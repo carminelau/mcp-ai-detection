@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from .api_clients import run_tier2
 from .config import load_config
 from .ensemble import tier3_ensemble
+from .gemma_detector import run_tier2_local_llm
 from .heuristics import tier1_offline
 from .models import Section, SectionReport, TIER2_STOP_THRESHOLD, risk_label
 from .reports import build_report, section_recommendation
@@ -18,7 +18,7 @@ def full_pipeline(
     file_path: str | None = None,
     text: str | None = None,
     use_llm: bool | None = None,
-    tier2_provider: str = "auto",
+    tier2_provider: str = "gemma-local",
     early_stop: bool = True,
     run_tier2_checks: bool = True,
     run_tier3_checks: bool = True,
@@ -67,8 +67,8 @@ def full_pipeline(
         "extractor": extraction.extractor if extraction else "direct-text",
         "section_count": len(section_reports),
         "early_stop": early_stop,
-        "tier2_provider": tier2_provider,
-        "use_llm": bool(use_llm) or config.local_llm_enabled,
+        "tier2_provider": "gemma-local",
+        "use_llm": bool(use_llm),
         "thresholds": {"low": 0.3, "medium": [0.3, 0.6], "high": 0.6, "tier2_stop": 0.4},
     }
     report = build_report(metadata=metadata, sections=section_reports, warnings=warnings)
@@ -108,7 +108,7 @@ def _run_section_pipeline(
         )
 
     if run_tier2_checks:
-        tier2 = run_tier2(section.text, tier2_provider, config)
+        tier2 = run_tier2_local_llm(section.text, section.name, config)
         warnings.extend(tier2.warnings)
         stopped_after = "tier2"
         if (

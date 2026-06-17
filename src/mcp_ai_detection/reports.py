@@ -126,7 +126,7 @@ def _executive_summary(
             "(low-risk early stop or later tiers disabled)."
         )
     if skipped_tier2:
-        summary.append("Some external checks were skipped or warned; see section warnings before acting.")
+        summary.append("Some local Gemma checks were skipped or warned; see section warnings before acting.")
     elif warnings or section_warnings:
         summary.append("Report includes reliability warnings; read them before acting.")
     return summary[:5]

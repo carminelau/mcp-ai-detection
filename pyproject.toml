@@ -38,9 +38,9 @@ mcp-ai-detection = "mcp_ai_detection.server:main"
 mcp-ai-detection-pipeline = "mcp_ai_detection.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/your-org/mcp-ai-detection"
-Repository = "https://github.com/your-org/mcp-ai-detection"
-Issues = "https://github.com/your-org/mcp-ai-detection/issues"
+Homepage = "https://github.com/carminelau/mcp-ai-detection"
+Repository = "https://github.com/carminelau/mcp-ai-detection"
+Issues = "https://github.com/carminelau/mcp-ai-detection/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mcp_ai_detection"]

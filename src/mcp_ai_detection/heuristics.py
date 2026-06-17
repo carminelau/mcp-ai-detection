@@ -55,8 +55,7 @@ def tier1_offline(text: str, use_llm: bool, config: RuntimeConfig) -> TierResult
     }
     confidence = stats_confidence
 
-    llm_requested = use_llm or config.local_llm_enabled
-    if llm_requested:
+    if use_llm:
         llm_score, llm_details, llm_warnings = score_with_ollama(text, config)
         warnings.extend(llm_warnings)
         details["llm"] = llm_details

@@ -35,13 +35,13 @@ def create_server():
         file_path: str | None = None,
         text: str | None = None,
         use_llm: bool | None = None,
-        tier2_provider: str = "auto",
+        tier2_provider: str = "gemma-local",
         early_stop: bool = True,
         run_tier2: bool = True,
         run_tier3: bool = True,
         prefer_pandoc: bool = True,
     ) -> dict[str, Any]:
-        """Run extraction, sectioning, all enabled tiers, and return JSON plus Markdown report."""
+        """Run extraction, sectioning, Gemma local Tier 2, and report JSON plus Markdown."""
         return run_full_pipeline(
             file_path=file_path,
             text=text,

@@ -18,9 +18,9 @@ validity, and a final recommendation framed as decision support.
 - Tier 1 offline: burstiness, lexical diversity, AI-like connectives,
   n-gram repetition, sentence-length variance, repeated patterns, hedging,
   example density
-- Optional local LLM through Ollama with `gemma4:e4b`
-- Tier 2 API adapters: GPTZero and Copyleaks with rate limiting, retry,
-  backoff, fallback, and missing-key warnings
+- Optional Tier 1 local LLM through Ollama with `gemma4:e4b`
+- Tier 2 local Gemma adjudicator through Ollama: rubric-based JSON screening
+  calibrated with Tier 1 metrics, no paid API keys
 - Tier 3 open-source ensemble hooks: DetectGPT, Fast-DetectGPT, NPR command
   adapters plus built-in proxy analysis for repetition, lexical diversity,
   and semantic coherence
@@ -60,7 +60,6 @@ Example MCP client config:
       "command": "python",
       "args": ["-m", "mcp_ai_detection.server"],
       "env": {
-        "LOCAL_LLM_ENABLED": "false",
         "LOCAL_LLM_MODEL": "gemma4:e4b"
       }
     }
@@ -97,13 +96,13 @@ Returns detected standard sections with line ranges and word counts.
 {
   "file_path": "paper.docx",
   "use_llm": false,
-  "tier2_provider": "auto",
+  "tier2_provider": "gemma-local",
   "early_stop": true
 }
 ```
 
-Runs extraction, sectioning, Tier 1, conditional Tier 2, conditional Tier 3,
-then returns `report_json` and `report_markdown`.
+Runs extraction, sectioning, Tier 1 statistics, conditional Tier 2 Gemma/Ollama,
+conditional Tier 3, then returns `report_json` and `report_markdown`.
 
 ## CLI
 
@@ -116,27 +115,22 @@ python -m mcp_ai_detection.cli paper.tex --markdown report.md --json report.json
 Environment variables:
 
 ```bash
-LOCAL_LLM_ENABLED=false
 LOCAL_LLM_MODEL=gemma4:e4b
 OLLAMA_HOST=http://localhost:11434
 TIER1_LLM_WEIGHT=0.6
 TIER1_STATS_WEIGHT=0.4
 
-GPTZERO_API_KEY=
-GPTZERO_VERSION=latest
-
-COPYLEAKS_EMAIL=
-COPYLEAKS_API_KEY=
-COPYLEAKS_SANDBOX=false
-
-TIER2_RATE_LIMIT_SECONDS=1.0
-TIER2_RETRIES=2
-TIER2_BACKOFF_SECONDS=1.5
-
 DETECTGPT_CMD=
 FAST_DETECTGPT_CMD=
 NPR_CMD=
 METHODS_WEIGHT_REDUCTION=0.75
+```
+
+Tier 2 uses the local Ollama model named by `LOCAL_LLM_MODEL`. Recommended:
+
+```bash
+ollama pull gemma4:e4b
+ollama serve
 ```
 
 External Tier 3 commands receive section text on stdin and should return JSON:

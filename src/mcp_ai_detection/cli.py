@@ -10,9 +10,14 @@ from .pipeline import full_pipeline
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run AI-detection screening on a paper.")
     parser.add_argument("file_path", help="Path to .tex or .docx paper.")
-    parser.add_argument("--use-llm", action="store_true", help="Enable local Ollama Tier 1 LLM.")
-    parser.add_argument("--tier2-provider", default="auto", choices=["auto", "gptzero", "copyleaks"])
-    parser.add_argument("--no-tier2", action="store_true", help="Disable Tier 2 API checks.")
+    parser.add_argument("--use-llm", action="store_true", help="Enable optional local Ollama in Tier 1.")
+    parser.add_argument(
+        "--tier2-provider",
+        default="gemma-local",
+        choices=["gemma-local"],
+        help="Compatibility flag. Tier 2 uses local Gemma through Ollama.",
+    )
+    parser.add_argument("--no-tier2", action="store_true", help="Disable Tier 2 Gemma/Ollama checks.")
     parser.add_argument("--no-tier3", action="store_true", help="Disable Tier 3 ensemble checks.")
     parser.add_argument("--no-early-stop", action="store_true", help="Run all enabled tiers.")
     parser.add_argument("--json", dest="json_path", help="Write JSON report to this file.")
