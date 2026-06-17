@@ -18,6 +18,7 @@ def _env_float(name: str, default: float) -> float:
 class RuntimeConfig:
     local_llm_model: str = field(default_factory=lambda: os.getenv("LOCAL_LLM_MODEL", "gemma4:e4b"))
     ollama_host: str = field(default_factory=lambda: os.getenv("OLLAMA_HOST", "http://localhost:11434"))
+    ollama_keep_alive: str = field(default_factory=lambda: os.getenv("OLLAMA_KEEP_ALIVE", "30m"))
     llm_weight: float = field(default_factory=lambda: _env_float("TIER1_LLM_WEIGHT", 0.6))
     stats_weight: float = field(default_factory=lambda: _env_float("TIER1_STATS_WEIGHT", 0.4))
     http_timeout_seconds: float = field(default_factory=lambda: _env_float("HTTP_TIMEOUT_SECONDS", 120.0))

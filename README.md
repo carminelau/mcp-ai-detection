@@ -117,6 +117,7 @@ Environment variables:
 ```bash
 LOCAL_LLM_MODEL=gemma4:e4b
 OLLAMA_HOST=http://localhost:11434
+OLLAMA_KEEP_ALIVE=30m
 HTTP_TIMEOUT_SECONDS=120
 TIER1_LLM_WEIGHT=0.6
 TIER1_STATS_WEIGHT=0.4
@@ -133,6 +134,14 @@ Tier 2 uses the local Ollama model named by `LOCAL_LLM_MODEL`. Recommended:
 ollama pull gemma4:e4b
 ollama serve
 ```
+
+Check that Ollama is using the GPU:
+
+```bash
+ollama ps
+```
+
+The `PROCESSOR` column should show `100% GPU` for loaded models.
 
 External Tier 3 commands receive section text on stdin and should return JSON:
 

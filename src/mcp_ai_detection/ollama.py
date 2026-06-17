@@ -19,6 +19,7 @@ def generate_json_with_ollama(
         "prompt": prompt,
         "stream": False,
         "format": "json",
+        "keep_alive": config.ollama_keep_alive,
     }
     url = f"{config.ollama_host.rstrip('/')}/api/generate"
     request = urllib.request.Request(
