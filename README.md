@@ -18,7 +18,7 @@ validity, and a final recommendation framed as decision support.
 - Tier 1 offline: burstiness, lexical diversity, AI-like connectives,
   n-gram repetition, sentence-length variance, repeated patterns, hedging,
   example density
-- Optional Tier 1 local LLM through Ollama with `gemma4:e4b`
+- Optional Tier 1 local LLM through Ollama with `gemma4:e4b` by default
 - Tier 2 local Gemma adjudicator through Ollama: rubric-based JSON screening
   calibrated with Tier 1 metrics, no paid API keys
 - Tier 3 open-source ensemble hooks: DetectGPT, Fast-DetectGPT, NPR command
@@ -117,6 +117,7 @@ Environment variables:
 ```bash
 LOCAL_LLM_MODEL=gemma4:e4b
 OLLAMA_HOST=http://localhost:11434
+HTTP_TIMEOUT_SECONDS=120
 TIER1_LLM_WEIGHT=0.6
 TIER1_STATS_WEIGHT=0.4
 
@@ -170,4 +171,10 @@ Run lint if dev extras are installed:
 
 ```bash
 ruff check .
+```
+
+`gemma3:4b` is a smaller fallback for slower machines:
+
+```bash
+LOCAL_LLM_MODEL=gemma3:4b
 ```

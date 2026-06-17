@@ -160,5 +160,5 @@ def section_recommendation(label: str, tier2: TierResult | None, tier3: TierResu
     if tier3:
         return "Review section manually and compare against drafts, citations, and author process evidence."
     if tier2 and not tier2.skipped:
-        return "External detector showed enough signal for review; Tier 3 may add robustness."
+        return "Local Gemma check showed enough signal for review; Tier 3 may add robustness."
     return "Offline signal only; use caution and seek corroborating evidence."

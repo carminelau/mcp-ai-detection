@@ -104,7 +104,7 @@ def _run_section_pipeline(
             final_label=final_label,
             stopped_after=stopped_after,
             recommendation=section_recommendation(final_label, tier2, tier3),
-            warnings=warnings,
+            warnings=_dedupe(warnings),
         )
 
     if run_tier2_checks:
@@ -128,7 +128,7 @@ def _run_section_pipeline(
                 final_label=final_label,
                 stopped_after=stopped_after,
                 recommendation=section_recommendation(final_label, tier2, tier3),
-                warnings=warnings,
+                warnings=_dedupe(warnings),
             )
 
     should_run_tier3 = run_tier3_checks and (
@@ -158,7 +158,7 @@ def _run_section_pipeline(
         final_label=final_label,
         stopped_after=stopped_after,
         recommendation=section_recommendation(final_label, tier2, tier3),
-        warnings=warnings,
+        warnings=_dedupe(warnings),
     )
 
 
@@ -170,3 +170,13 @@ def _combine_scores(tier1: float, tier2: float | None, tier3: float | None) -> f
     if tier2 is not None:
         return round((tier1 * 0.45) + (tier2 * 0.55), 4)
     return round(tier1, 4)
+
+
+def _dedupe(items: list[str]) -> list[str]:
+    seen: set[str] = set()
+    result: list[str] = []
+    for item in items:
+        if item not in seen:
+            seen.add(item)
+            result.append(item)
+    return result

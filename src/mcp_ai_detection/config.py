@@ -20,7 +20,7 @@ class RuntimeConfig:
     ollama_host: str = field(default_factory=lambda: os.getenv("OLLAMA_HOST", "http://localhost:11434"))
     llm_weight: float = field(default_factory=lambda: _env_float("TIER1_LLM_WEIGHT", 0.6))
     stats_weight: float = field(default_factory=lambda: _env_float("TIER1_STATS_WEIGHT", 0.4))
-    http_timeout_seconds: float = field(default_factory=lambda: _env_float("HTTP_TIMEOUT_SECONDS", 30.0))
+    http_timeout_seconds: float = field(default_factory=lambda: _env_float("HTTP_TIMEOUT_SECONDS", 120.0))
 
     detectgpt_cmd: str | None = field(default_factory=lambda: os.getenv("DETECTGPT_CMD"))
     fast_detectgpt_cmd: str | None = field(default_factory=lambda: os.getenv("FAST_DETECTGPT_CMD"))
