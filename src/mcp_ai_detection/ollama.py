@@ -44,6 +44,10 @@ def generate_json_with_ollama(
     response_text = str(outer.get("response", ""))
     parsed = _parse_json_object(response_text)
     if not parsed:
+        salvaged = _salvage_partial_json(response_text)
+        if salvaged:
+            warnings.append("Ollama returned partial JSON; salvaged score fields.")
+            return salvaged, warnings
         warnings.append("Ollama response did not contain a JSON object.")
         return {"raw": response_text[:500]}, warnings
     return parsed, warnings
@@ -82,6 +86,24 @@ def _parse_json_object(text: str) -> dict[str, Any] | None:
     except json.JSONDecodeError:
         return None
     return value if isinstance(value, dict) else None
+
+
+def _salvage_partial_json(text: str) -> dict[str, Any] | None:
+    score_match = re.search(
+        r'"(?:score|ai_probability|probability|ai_generated_probability)"\s*:\s*([0-9.]+)',
+        text,
+    )
+    if not score_match:
+        return None
+    data: dict[str, Any] = {
+        "ai_probability": float(score_match.group(1)),
+        "partial_json": True,
+        "raw_partial": text[:800],
+    }
+    confidence_match = re.search(r'"confidence"\s*:\s*([0-9.]+)', text)
+    if confidence_match:
+        data["confidence"] = float(confidence_match.group(1))
+    return data
 
 
 def extract_score(data: dict[str, Any]) -> float | None:

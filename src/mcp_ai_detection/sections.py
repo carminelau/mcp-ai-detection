@@ -7,8 +7,8 @@ from .text_utils import normalize_whitespace
 
 
 SECTION_ALIASES: dict[str, tuple[str, ...]] = {
-    "Abstract": ("abstract", "summary"),
-    "Introduction": ("introduction", "background"),
+    "Abstract": ("abstract", "summary", "sommario", "riassunto"),
+    "Introduction": ("introduction", "background", "introduzione", "contesto"),
     "Methods": (
         "methods",
         "method",
@@ -16,10 +16,34 @@ SECTION_ALIASES: dict[str, tuple[str, ...]] = {
         "materials and methods",
         "experimental setup",
         "approach",
+        "metodo",
+        "metodi",
+        "metodologia",
+        "materiali e metodi",
+        "dati e architettura concettuale",
+        "schema operativo",
     ),
-    "Results": ("results", "findings", "experiments", "evaluation"),
-    "Discussion": ("discussion", "results and discussion", "analysis"),
-    "Conclusion": ("conclusion", "conclusions", "concluding remarks", "future work"),
+    "Results": (
+        "results",
+        "findings",
+        "experiments",
+        "evaluation",
+        "risultati",
+        "prodotti informativi",
+        "figure dalla piattaforma",
+        "casi studio",
+        "esempi aggiuntivi",
+        "tracciabilita dei risultati",
+    ),
+    "Discussion": ("discussion", "results and discussion", "analysis", "discussione", "limiti"),
+    "Conclusion": (
+        "conclusion",
+        "conclusions",
+        "concluding remarks",
+        "future work",
+        "conclusioni",
+        "sviluppi futuri",
+    ),
 }
 
 _ALIAS_TO_CANONICAL = {
@@ -124,12 +148,15 @@ def detect_section_heading(line: str) -> tuple[str, str, str] | None:
         inline = _inline_heading(original)
         return inline
 
+    markdown_heading = bool(re.match(r"^#{1,6}\s+", original))
     title = re.sub(r"^#{1,6}\s*", "", original)
     title = re.sub(r"^\d+(?:\.\d+)*\.?\s+", "", title)
     title = title.strip(" .:-\t")
     canonical = _canonical_heading(title)
     if canonical:
         return canonical, title, ""
+    if markdown_heading:
+        return "Other", title, ""
 
     inline = _inline_heading(original)
     return inline
@@ -147,8 +174,13 @@ def _inline_heading(line: str) -> tuple[str, str, str] | None:
 
 
 def _canonical_heading(title: str) -> str | None:
-    normalized = re.sub(r"[^a-zA-Z &/-]", " ", title).lower()
+    normalized = re.sub(r"[^a-zA-ZÀ-ÿ &/-]", " ", title).lower()
     normalized = re.sub(r"\s+", " ", normalized).strip()
+    normalized = (
+        normalized.replace("`", "")
+        .replace("probabilita", "probabilita")
+        .replace("tracciabilita", "tracciabilita")
+    )
     if normalized in _ALIAS_TO_CANONICAL:
         return _ALIAS_TO_CANONICAL[normalized]
     for alias, canonical in _ALIAS_TO_CANONICAL.items():

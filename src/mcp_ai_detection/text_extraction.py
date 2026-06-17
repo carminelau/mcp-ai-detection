@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -38,13 +39,15 @@ def extract_text_from_file(file_path: str, prefer_pandoc: bool = True) -> Extrac
 def _extract_latex(path: Path, prefer_pandoc: bool) -> ExtractedText:
     warnings: list[str] = []
     if prefer_pandoc:
-        pandoc = shutil.which("pandoc")
+        pandoc = _find_pandoc()
         if pandoc:
             result = subprocess.run(
                 [pandoc, "-f", "latex", "-t", "plain", str(path)],
                 capture_output=True,
                 check=False,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=60,
             )
             if result.returncode == 0 and result.stdout.strip():
@@ -89,13 +92,39 @@ def _extract_docx(path: Path) -> str:
     return "\n\n".join(blocks)
 
 
+def _find_pandoc() -> str | None:
+    env_path = os.getenv("PANDOC_PATH")
+    if env_path and Path(env_path).exists():
+        return env_path
+    found = shutil.which("pandoc")
+    if found:
+        return found
+    local_appdata = os.getenv("LOCALAPPDATA")
+    if local_appdata:
+        winget_root = Path(local_appdata) / "Microsoft" / "WinGet" / "Packages"
+        for candidate in winget_root.glob("JohnMacFarlane.Pandoc_*/*/pandoc.exe"):
+            if candidate.exists():
+                return str(candidate)
+    return None
+
+
 def clean_latex(raw: str) -> str:
     text = raw
     text = re.sub(r"(?<!\\)%.*", "", text)
     text = re.sub(r"\\begin\{abstract\}", "\nAbstract\n", text, flags=re.IGNORECASE)
     text = re.sub(r"\\end\{abstract\}", "\n", text, flags=re.IGNORECASE)
     text = re.sub(
-        r"\\(?:section|subsection|subsubsection)\*?\{([^{}]+)\}",
+        r"\\section\*?\{([^{}]+)\}",
+        lambda match: f"\n# {match.group(1).strip()}\n",
+        text,
+    )
+    text = re.sub(
+        r"\\subsection\*?\{([^{}]+)\}",
+        lambda match: f"\n{match.group(1).strip()}\n",
+        text,
+    )
+    text = re.sub(
+        r"\\subsubsection\*?\{([^{}]+)\}",
         lambda match: f"\n{match.group(1).strip()}\n",
         text,
     )
