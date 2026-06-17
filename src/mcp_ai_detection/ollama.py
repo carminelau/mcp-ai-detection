@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+import json
+import re
+import urllib.error
+import urllib.request
+from typing import Any
+
+from .config import RuntimeConfig
+from .models import clamp
+
+
+def score_with_ollama(text: str, config: RuntimeConfig) -> tuple[float | None, dict[str, Any], list[str]]:
+    warnings: list[str] = []
+    prompt = (
+        "You are an academic writing AI-detection screener. Return only JSON with keys "
+        "score, confidence, rationale. score must be 0.0 for clearly human-written and "
+        "1.0 for likely AI-generated. This is screening, not proof.\n\n"
+        f"TEXT:\n{text[:12000]}"
+    )
+    payload = {
+        "model": config.local_llm_model,
+        "prompt": prompt,
+        "stream": False,
+        "format": "json",
+    }
+    url = f"{config.ollama_host.rstrip('/')}/api/generate"
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=config.http_timeout_seconds) as response:
+            body = response.read().decode("utf-8", errors="replace")
+    except (urllib.error.URLError, TimeoutError) as exc:
+        warnings.append(f"Ollama unavailable or failed: {exc}")
+        return None, {}, warnings
+
+    try:
+        outer = json.loads(body)
+    except json.JSONDecodeError as exc:
+        warnings.append(f"Ollama returned non-JSON response: {exc}")
+        return None, {"raw": body[:500]}, warnings
+
+    response_text = str(outer.get("response", ""))
+    parsed = _parse_json_object(response_text)
+    if not parsed:
+        warnings.append("Ollama response did not contain a JSON object.")
+        return None, {"raw": response_text[:500]}, warnings
+
+    score = _extract_score(parsed)
+    if score is None:
+        warnings.append("Ollama JSON did not include a usable score.")
+        return None, parsed, warnings
+    return score, parsed, warnings
+
+
+def _parse_json_object(text: str) -> dict[str, Any] | None:
+    try:
+        value = json.loads(text)
+        return value if isinstance(value, dict) else None
+    except json.JSONDecodeError:
+        pass
+
+    match = re.search(r"\{.*\}", text, flags=re.DOTALL)
+    if not match:
+        return None
+    try:
+        value = json.loads(match.group(0))
+    except json.JSONDecodeError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _extract_score(data: dict[str, Any]) -> float | None:
+    for key in ("score", "ai_probability", "probability", "ai_generated_probability"):
+        value = data.get(key)
+        if isinstance(value, int | float):
+            return clamp(float(value) / 100 if value > 1 else float(value))
+        if isinstance(value, str):
+            try:
+                number = float(value.strip().rstrip("%"))
+            except ValueError:
+                continue
+            return clamp(number / 100 if number > 1 else number)
+    return None
